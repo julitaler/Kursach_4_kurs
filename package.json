@@ -1,0 +1,16 @@
+{
+  "name": "fitness-club-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Проверка клиентского JavaScript проекта FitClub",
+  "scripts": {
+    "lint": "eslint src/main/webapp/assets/js",
+    "test:api": "newman run postman/fitclub.postman_collection.json -e postman/fitclub.postman_environment.json --env-var baseUrl=${BASE_URL:-http://localhost:8080/fitness-club/api/v1}"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "newman": "^6.2.1"
+  }
+}

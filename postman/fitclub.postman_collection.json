@@ -1,0 +1,4920 @@
+{
+  "info": {
+    "_postman_id": "e81a426a-1e99-4c50-a1fd-fitclub2026",
+    "name": "FitClub API — курсовой проект и ЛР 3–5",
+    "description": "Проверка API предметной области фитнес-клуба. Запускать по порядку на отдельной чистой БД: сначала npm run test:api. Тестовые даты 2099 года не пересекаются с демонстрационным расписанием. Сценарии покрывают все основные маршруты, роли, негативные ответы и границы полей.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Публичные маршруты",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"health status ok\", function () { pm.expect(pm.response.json().status).to.eql(\"ok\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /directions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/directions",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.test(\"directions list\", function(){ pm.expect(j.items).to.be.an(\"array\").that.is.not.empty; });",
+                  "pm.environment.set(\"directionId\", j.items[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /halls",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/halls",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.test(\"halls list\", function(){ pm.expect(j.items).to.be.an(\"array\").that.is.not.empty; });",
+                  "pm.environment.set(\"hallId\", j.items[0].id);",
+                  "pm.environment.set(\"hall2Id\", j.items.length>1 ? j.items[1].id : j.items[0].id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02. Позитивные: admin и справочники",
+      "item": [
+        {
+          "name": "POST /auth/login — admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json();",
+                  "pm.test(\"JWT и роль admin\", function(){ pm.expect(j.access_token).to.be.a(\"string\"); pm.expect(j.token_type).to.eql(\"Bearer\"); pm.expect(j.user.role).to.eql(\"admin\"); pm.expect(JSON.stringify(j)).to.not.include(\"password_hash\"); });",
+                  "pm.environment.set(\"adminToken\", j.access_token); pm.environment.set(\"token\", j.access_token); pm.environment.set(\"adminId\", j.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"текущий пользователь — admin\", function(){ pm.expect(pm.response.json().role).to.eql(\"admin\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /users — справочник для панели",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const users=pm.response.json().items;",
+                  "const trainers=users.filter(u=>u.role===\"trainer\"); const clients=users.filter(u=>u.role===\"client\" && u.membership_status===\"active\");",
+                  "pm.test(\"есть тренеры и активные клиенты\", function(){ pm.expect(trainers.length).to.be.above(0); pm.expect(clients.length).to.be.above(1); });",
+                  "pm.environment.set(\"trainerId\", trainers[0].id);",
+                  "const ownClient=clients.find(u=>u.email===pm.environment.get(\"clientEmail\")) || clients[0];",
+                  "const walkIn=clients.find(u=>u.id!==ownClient.id) || clients[1];",
+                  "pm.environment.set(\"activeClientId\", ownClient.id); pm.environment.set(\"walkinClientId\", walkIn.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /users — создать пользователя",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"full_name\":\"Тестовый клиент\",\"email\":\"{{testUserEmail}}\",\"phone\":\"+375 29 123-45-67\",\"password\":\"testpass123\",\"role\":\"client\",\"membership_status\":\"inactive\",\"reminders_consent\":false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"testUserEmail\", \"qa-\" + Date.now() + \"@example.test\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"createdUserId\", j.id);",
+                  "pm.test(\"пользователь создан без password_hash\", function(){ pm.expect(j.role).to.eql(\"client\"); pm.expect(j).to.not.have.property(\"password_hash\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /users/{id} — обновить пользователя",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"full_name\":\"Тестовый клиент обновлён\",\"email\":\"{{testUserEmail}}\",\"phone\":\"+375 29 123-45-67\",\"role\":\"client\",\"reminders_consent\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"изменённое имя сохранено\", function(){ pm.expect(pm.response.json().full_name).to.eql(\"Тестовый клиент обновлён\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /users/{id}/membership — активировать абонемент",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}/membership",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"membership_status\":\"active\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"абонемент активен\", function(){ pm.expect(pm.response.json().membership_status).to.eql(\"active\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons — создать занятие",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":{{directionId}},\"hall_id\":{{hallId}},\"trainer_id\":{{trainerId}},\"starts_at\":\"2099-12-01T14:00\",\"duration_min\":60,\"capacity\":12,\"status\":\"scheduled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"lessonId\", j.id);",
+                  "pm.test(\"в ответе есть рассчитанные места\", function(){ pm.expect(j).to.have.property(\"free_places\"); pm.expect(j.capacity).to.eql(12); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /lessons/{id} — карточка занятия",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/lessons/{{lessonId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"карточка содержит направление, зал и тренера\", function(){ const j=pm.response.json(); pm.expect(j.direction_name).to.be.a(\"string\"); pm.expect(j.hall_name).to.be.a(\"string\"); pm.expect(j.trainer_name).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /lessons/{id} — изменить занятие, верхние границы",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons/{{lessonId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":{{directionId}},\"hall_id\":{{hallId}},\"trainer_id\":{{trainerId}},\"starts_at\":\"2099-12-01T14:00\",\"duration_min\":240,\"capacity\":100,\"status\":\"scheduled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"граничные значения 240 минут и 100 мест приняты\", function(){ const j=pm.response.json(); pm.expect(j.duration_min).to.eql(240); pm.expect(j.capacity).to.eql(100); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /lessons — пагинация и расписание",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/lessons?page=1&limit=100"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.test(\"конверт items/total/page/limit\", function(){ pm.expect(j.items).to.be.an(\"array\"); pm.expect(j.total).to.be.a(\"number\"); pm.expect(j.page).to.eql(1); pm.expect(j.limit).to.eql(100); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03. Позитивные: клиент и запись",
+      "item": [
+        {
+          "name": "POST /auth/login — client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{clientEmail}}\",\"password\":\"{{clientPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"clientToken\", j.access_token); pm.environment.set(\"token\", j.access_token); pm.environment.set(\"clientId\", j.user.id); pm.test(\"роль client\", function(){ pm.expect(j.user.role).to.eql(\"client\"); pm.expect(j.user.membership_status).to.eql(\"active\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /bookings — записаться на занятие",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lesson_id\":{{lessonId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"idempotencyKey\", \"booking-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"bookingId\", j.id); pm.test(\"запись активна\", function(){ pm.expect(j.status).to.eql(\"active\"); pm.expect(j.lesson_id).to.eql(Number(pm.environment.get(\"lessonId\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /bookings повторно с тем же Idempotency-Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lesson_id\":{{lessonId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"повтор вернул ту же запись\", function(){ pm.expect(pm.response.json().id).to.eql(Number(pm.environment.get(\"bookingId\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /bookings/my — личные записи",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/bookings/my"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.test(\"личный список\", function(){ pm.expect(j.items).to.be.an(\"array\"); pm.expect(j.items.some(b=>b.id===Number(pm.environment.get(\"bookingId\")))).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /bookings — повторная активная запись (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "different-{{idempotencyKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lesson_id\":{{lessonId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});",
+                  "pm.test(\"ошибка содержит конфликт\", function(){ pm.expect(pm.response.json().detail).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /bookings/{id} — отменить запись",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"запись отменена\", function(){ pm.expect(pm.response.json().status).to.eql(\"cancelled\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /bookings — повторная запись после отмены",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{newIdempotencyKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lesson_id\":{{lessonId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"newIdempotencyKey\", \"rebook-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"bookingId\", j.id); pm.test(\"запись повторно активирована\", function(){ pm.expect(j.status).to.eql(\"active\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04. Позитивные: кабинет тренера",
+      "item": [
+        {
+          "name": "POST /auth/login — trainer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{trainerEmail}}\",\"password\":\"{{trainerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"trainerToken\", j.access_token); pm.environment.set(\"token\", j.access_token); pm.test(\"роль trainer\", function(){ pm.expect(j.user.role).to.eql(\"trainer\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /lessons/{id}/bookings — список своей группы",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/lessons/{{lessonId}}/bookings"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.test(\"список участников\", function(){ pm.expect(j.items).to.be.an(\"array\"); pm.expect(j.items.some(b=>b.id===Number(pm.environment.get(\"bookingId\")))).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /bookings/{id}/attendance — отметить присутствие",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/attendance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"attendance\":\"present\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"посещение отмечено\", function(){ pm.expect(pm.response.json().attendance).to.eql(\"present\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons/{id}/walk-ins — добавить без записи",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons/{{lessonId}}/walk-ins",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"client_id\":{{walkinClientId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"walkInBookingId\", j.id); pm.test(\"walk-in создан\", function(){ pm.expect(j.is_walk_in).to.eql(1); pm.expect(j.status).to.eql(\"active\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /bookings/{id}/attendance — отметить неявку",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/{{walkInBookingId}}/attendance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"attendance\":\"absent\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"неявка отмечена\", function(){ pm.expect(pm.response.json().attendance).to.eql(\"absent\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05. Позитивные: аналитика",
+      "item": [
+        {
+          "name": "POST /auth/login — снова admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"token\", j.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reports/attendance — отчёт",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reports/attendance?from=2099-12-01&to=2099-12-02"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.test(\"сводка посещаемости\", function(){ pm.expect(j.summary).to.have.property(\"lessons\"); pm.expect(j.summary).to.have.property(\"occupancy_percent\"); pm.expect(j.items).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06. Негативные проверки (400/401/403/404/409/415/422)",
+      "item": [
+        {
+          "name": "GET /bookings/my без токена — 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/bookings/my",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/register с пустыми полями — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"full_name\":\"\",\"email\":\"bad-email\",\"password\":\"123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});",
+                  "pm.test(\"есть ошибки полей\", function(){ pm.expect(pm.response.json().errors).to.be.an(\"array\").that.is.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login — client для негативных проверок",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{clientEmail}}\",\"password\":\"{{clientPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.environment.set(\"token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons с ролью client — 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":1,\"hall_id\":1,\"trainer_id\":2,\"starts_at\":\"2099-12-03T10:00\",\"duration_min\":60,\"capacity\":10}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /users с ролью client — 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /lessons/999999 — 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/lessons/999999",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login — admin для негативных запросов",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.environment.set(\"token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons с capacity=101 — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":{{directionId}},\"hall_id\":{{hall2Id}},\"trainer_id\":{{trainerId}},\"starts_at\":\"2099-12-03T10:00\",\"duration_min\":60,\"capacity\":101}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons с duration=14 — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":{{directionId}},\"hall_id\":{{hall2Id}},\"trainer_id\":{{trainerId}},\"starts_at\":\"2099-12-03T11:00\",\"duration_min\":14,\"capacity\":10}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons с некорректным JSON — 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons без application/json — 415",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "plain text",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 415\", function () { pm.response.to.have.status(415); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons с пересечением расписания — 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":{{directionId}},\"hall_id\":{{hallId}},\"trainer_id\":{{trainerId}},\"starts_at\":\"2099-12-01T14:30\",\"duration_min\":60,\"capacity\":10}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login — клиент с неактивным абонементом",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{inactiveEmail}}\",\"password\":\"{{inactivePassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.environment.set(\"inactiveToken\", pm.response.json().access_token); pm.environment.set(\"token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /bookings с неактивным абонементом — 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "inactive-{{idempotencyKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lesson_id\":{{lessonId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Problem Details structure\", function () {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\");",
+                  "  pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(pm.response.code);",
+                  "  pm.expect(p).to.have.property(\"requestId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07. Граничные значения",
+      "item": [
+        {
+          "name": "POST /auth/login — admin для граничных тестов",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.environment.set(\"token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons — минимальные допустимые значения (15 минут, 1 место)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":{{directionId}},\"hall_id\":{{hall2Id}},\"trainer_id\":{{trainerId}},\"starts_at\":\"2099-12-05T05:00\",\"duration_min\":15,\"capacity\":1,\"status\":\"scheduled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json(); pm.environment.set(\"minBoundaryLessonId\", j.id); pm.test(\"нижняя граница принята\", function(){ pm.expect(j.duration_min).to.eql(15); pm.expect(j.capacity).to.eql(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons — максимальные допустимые значения (240 минут, 100 мест)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\":{{directionId}},\"hall_id\":{{hallId}},\"trainer_id\":{{trainerId}},\"starts_at\":\"2099-12-06T04:00\",\"duration_min\":240,\"capacity\":100,\"status\":\"scheduled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"верхняя граница принята\", function(){ const j=pm.response.json(); pm.expect(j.duration_min).to.eql(240); pm.expect(j.capacity).to.eql(100); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08. Заявки на запись (заголовок + позиции + история)",
+      "item": [
+        {
+          "name": "POST /auth/login — admin (заявки)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.environment.set(\"adminToken\", j.access_token); pm.test(\"токен и роль\", function(){ pm.expect(j.access_token).to.be.a(\"string\"); pm.expect(j.token_type).to.eql(\"Bearer\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login — client (заявки)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{clientEmail}}\", \"password\": \"{{clientPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.environment.set(\"clientToken\", j.access_token); pm.test(\"токен и роль\", function(){ pm.expect(j.access_token).to.be.a(\"string\"); pm.expect(j.token_type).to.eql(\"Bearer\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login — trainer (заявки)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{trainerEmail}}\", \"password\": \"{{trainerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.environment.set(\"trainerToken\", j.access_token); pm.test(\"токен и роль\", function(){ pm.expect(j.access_token).to.be.a(\"string\"); pm.expect(j.token_type).to.eql(\"Bearer\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Подготовка: занятие A (цена по умолчанию 15.00, 20 мест)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\": {{directionId}}, \"hall_id\": {{hallId}}, \"trainer_id\": {{trainerId}}, \"starts_at\": \"{{resLessonAStart}}\", \"duration_min\": 60, \"capacity\": 20, \"status\": \"scheduled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const m=1+Math.floor(Math.random()*12), d=1+Math.floor(Math.random()*28);",
+                  "pm.environment.set(\"resLessonAStart\", \"2097-\"+String(m).padStart(2,\"0\")+\"-\"+String(d).padStart(2,\"0\")+\"T10:00\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json(); pm.environment.set(\"resLessonA\", j.id); pm.test(\"цена места\", function(){ pm.expect(j.price).to.eql(15); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Подготовка: занятие B (цена 20.50, 20 мест)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\": {{directionId}}, \"hall_id\": {{hall2Id}}, \"trainer_id\": {{trainerId}}, \"starts_at\": \"{{resLessonBStart}}\", \"duration_min\": 60, \"capacity\": 20, \"status\": \"scheduled\", \"price\": 20.5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const m=1+Math.floor(Math.random()*12), d=1+Math.floor(Math.random()*28);",
+                  "pm.environment.set(\"resLessonBStart\", \"2097-\"+String(m).padStart(2,\"0\")+\"-\"+String(d).padStart(2,\"0\")+\"T12:00\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json(); pm.environment.set(\"resLessonB\", j.id); pm.test(\"цена места\", function(){ pm.expect(j.price).to.eql(20.5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Подготовка: занятие C (цена 15.00, 20 мест)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\": {{directionId}}, \"hall_id\": {{hallId}}, \"trainer_id\": {{trainerId}}, \"starts_at\": \"{{resLessonCStart}}\", \"duration_min\": 60, \"capacity\": 20, \"status\": \"scheduled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const m=1+Math.floor(Math.random()*12), d=1+Math.floor(Math.random()*28);",
+                  "pm.environment.set(\"resLessonCStart\", \"2097-\"+String(m).padStart(2,\"0\")+\"-\"+String(d).padStart(2,\"0\")+\"T14:00\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json(); pm.environment.set(\"resLessonC\", j.id); pm.test(\"цена места\", function(){ pm.expect(j.price).to.eql(15); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Подготовка: занятие D (1 место)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"direction_id\": {{directionId}}, \"hall_id\": {{hall2Id}}, \"trainer_id\": {{trainerId}}, \"starts_at\": \"{{resLessonDStart}}\", \"duration_min\": 60, \"capacity\": 1, \"status\": \"scheduled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const m=1+Math.floor(Math.random()*12), d=1+Math.floor(Math.random()*28);",
+                  "pm.environment.set(\"resLessonDStart\", \"2097-\"+String(m).padStart(2,\"0\")+\"-\"+String(d).padStart(2,\"0\")+\"T16:00\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json(); pm.environment.set(\"resLessonD\", j.id); pm.test(\"цена места\", function(){ pm.expect(j.price).to.eql(15); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations — клиент создаёт заявку (2 позиции)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{reservationKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comment\":\"Newman: заявка\",\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":2},{\"lesson_id\":{{resLessonB}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"reservationKey\",\"res-\"+pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json();",
+                  "pm.test(\"номер документа\", function(){ pm.expect(j.number).to.match(/^ZP-\\d{4}-\\d{5}$/); });",
+                  "pm.test(\"amount = quantity * unit_price у каждой позиции\", function(){ j.items.forEach(function(i){ pm.expect(Math.round(i.amount*100)).to.eql(Math.round(i.quantity*i.unit_price*100)); }); });",
+                  "pm.test(\"total = сумма позиций\", function(){ const s=j.items.reduce(function(a,i){return a+Math.round(i.amount*100);},0); pm.expect(Math.round(j.total*100)).to.eql(s); pm.expect(j.items_count).to.eql(j.items.length); });",
+                  "pm.environment.set(\"reservationId\", j.id); pm.environment.set(\"itemId\", j.items[0].id); pm.environment.set(\"itemId2\", j.items[1].id);",
+                  "pm.test(\"начальный статус, итог и позиции\", function(){ pm.expect(j.status).to.eql(\"new\"); pm.expect(j.items).to.have.lengthOf(2); pm.expect(j.total).to.eql(50.5); pm.expect(j.items[0].amount).to.eql(30); pm.expect(j.items[1].unit_price).to.eql(20.5); });",
+                  "pm.test(\"история: создание\", function(){ pm.expect(j.history).to.have.lengthOf(1); pm.expect(j.history[0].from_status).to.eql(null); pm.expect(j.history[0].to_status).to.eql(\"new\"); });",
+                  "pm.test(\"Location и права клиента\", function(){ pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/reservations/\"+j.id); pm.expect(j.allowed_transitions).to.eql([\"cancelled\"]); pm.expect(j.items_editable).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations повторно с тем же Idempotency-Key — тот же документ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{reservationKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comment\":\"Newman: заявка\",\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":2},{\"lesson_id\":{{resLessonB}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"повтор вернул тот же документ\", function(){ const j=pm.response.json(); pm.expect(j.id).to.eql(Number(pm.environment.get(\"reservationId\"))); pm.expect(pm.response.headers.get(\"Idempotent-Replay\")).to.eql(\"true\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations с тем же ключом, но другим составом — 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{reservationKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonC}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"idempotency_key_reuse\", function(){ pm.expect(pm.response.json().detail).to.include(\"idempotency_key_reuse\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations/{id} — карточка с позициями и историей",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "const j=pm.response.json();",
+                  "pm.test(\"номер документа\", function(){ pm.expect(j.number).to.match(/^ZP-\\d{4}-\\d{5}$/); });",
+                  "pm.test(\"amount = quantity * unit_price у каждой позиции\", function(){ j.items.forEach(function(i){ pm.expect(Math.round(i.amount*100)).to.eql(Math.round(i.quantity*i.unit_price*100)); }); });",
+                  "pm.test(\"total = сумма позиций\", function(){ const s=j.items.reduce(function(a,i){return a+Math.round(i.amount*100);},0); pm.expect(Math.round(j.total*100)).to.eql(s); pm.expect(j.items_count).to.eql(j.items.length); });",
+                  "pm.test(\"в карточке есть позиции и история\", function(){ pm.expect(j.items.length).to.be.above(0); pm.expect(j.history.length).to.be.above(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations — список, фильтр по статусу и пагинация",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations?status=new&page=1&limit=5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.test(\"конверт с реальной пагинацией\", function(){ pm.expect(j.page).to.eql(1); pm.expect(j.limit).to.eql(5); pm.expect(j.total).to.be.at.least(1); pm.expect(j.items.length).to.be.at.most(5); });",
+                  "pm.test(\"фильтр по статусу применён на сервере\", function(){ j.items.forEach(function(r){ pm.expect(r.status).to.eql(\"new\"); }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations?limit=101 — граница пагинации, 422",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations?limit=101",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"ошибка поля limit\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"limit\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations?status=unknown — 422",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations?status=unknown",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations/{id}/items — добавить позицию (итог пересчитан)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lesson_id\":{{resLessonC}},\"quantity\":1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json();",
+                  "pm.test(\"номер документа\", function(){ pm.expect(j.number).to.match(/^ZP-\\d{4}-\\d{5}$/); });",
+                  "pm.test(\"amount = quantity * unit_price у каждой позиции\", function(){ j.items.forEach(function(i){ pm.expect(Math.round(i.amount*100)).to.eql(Math.round(i.quantity*i.unit_price*100)); }); });",
+                  "pm.test(\"total = сумма позиций\", function(){ const s=j.items.reduce(function(a,i){return a+Math.round(i.amount*100);},0); pm.expect(Math.round(j.total*100)).to.eql(s); pm.expect(j.items_count).to.eql(j.items.length); });",
+                  "pm.environment.set(\"itemId3\", j.items[j.items.length-1].id);",
+                  "pm.test(\"итог = 50.50 + 15.00\", function(){ pm.expect(j.items).to.have.lengthOf(3); pm.expect(j.total).to.eql(65.5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations/{id}/items — то же занятие повторно, 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lesson_id\":{{resLessonC}},\"quantity\":1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь lesson_id\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"lesson_id\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id}/items/{itemId} — изменить количество",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items/{{itemId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quantity\":3}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json();",
+                  "pm.test(\"номер документа\", function(){ pm.expect(j.number).to.match(/^ZP-\\d{4}-\\d{5}$/); });",
+                  "pm.test(\"amount = quantity * unit_price у каждой позиции\", function(){ j.items.forEach(function(i){ pm.expect(Math.round(i.amount*100)).to.eql(Math.round(i.quantity*i.unit_price*100)); }); });",
+                  "pm.test(\"total = сумма позиций\", function(){ const s=j.items.reduce(function(a,i){return a+Math.round(i.amount*100);},0); pm.expect(Math.round(j.total*100)).to.eql(s); pm.expect(j.items_count).to.eql(j.items.length); });",
+                  "pm.test(\"сумма строки и итог пересчитаны\", function(){ const it=j.items.filter(function(i){return i.id===Number(pm.environment.get(\"itemId\"));})[0]; pm.expect(it.quantity).to.eql(3); pm.expect(it.amount).to.eql(45); pm.expect(j.total).to.eql(80.5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id}/items/{itemId} с quantity=0 — 422",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items/{{itemId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quantity\":0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь quantity\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"quantity\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id}/items/999999 — 404",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items/999999",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quantity\":2}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"формат ошибки: not_found\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/not-found\"); pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /reservations/{id}/items/{itemId3} — удалить позицию",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items/{{itemId3}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+                  "pm.test(\"тела нет\", function(){ pm.expect(pm.response.text()).to.eql(\"\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations/{id} — итог пересчитан после удаления позиции",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json();",
+                  "pm.test(\"номер документа\", function(){ pm.expect(j.number).to.match(/^ZP-\\d{4}-\\d{5}$/); });",
+                  "pm.test(\"amount = quantity * unit_price у каждой позиции\", function(){ j.items.forEach(function(i){ pm.expect(Math.round(i.amount*100)).to.eql(Math.round(i.quantity*i.unit_price*100)); }); });",
+                  "pm.test(\"total = сумма позиций\", function(){ const s=j.items.reduce(function(a,i){return a+Math.round(i.amount*100);},0); pm.expect(Math.round(j.total*100)).to.eql(s); pm.expect(j.items_count).to.eql(j.items.length); });",
+                  "pm.test(\"итог вернулся к 65.50\", function(){ pm.expect(j.items).to.have.lengthOf(2); pm.expect(j.total).to.eql(65.5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id}/status — клиент не может подтвердить, 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"confirmed\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"формат ошибки: forbidden\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/forbidden\"); pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id}/status — admin подтверждает",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"confirmed\",\"comment\":\"Места подтверждены\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.test(\"статус и история\", function(){ pm.expect(j.status).to.eql(\"confirmed\"); pm.expect(j.history).to.have.lengthOf(2); pm.expect(j.history[1].from_status).to.eql(\"new\"); pm.expect(j.history[1].to_status).to.eql(\"confirmed\"); pm.expect(j.history[1].comment).to.eql(\"Места подтверждены\"); });",
+                  "pm.test(\"позиции заблокированы, переходы обновились\", function(){ pm.expect(j.items_editable).to.eql(false); pm.expect(j.allowed_transitions).to.eql([\"completed\",\"cancelled\"]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations/{id}/items в статусе confirmed — 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lesson_id\":{{resLessonD}},\"quantity\":1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"items_locked\", function(){ pm.expect(pm.response.json().detail).to.include(\"items_locked\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH item в статусе confirmed — 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items/{{itemId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quantity\":1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE item в статусе confirmed — 409",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/items/{{itemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH status confirmed → new — недопустимый переход, 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"new\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"invalid_transition и список допустимых\", function(){ const d=pm.response.json().detail; pm.expect(d).to.include(\"invalid_transition\"); pm.expect(d).to.include(\"completed\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH status confirmed → confirmed — тот же статус, 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"confirmed\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH status — неизвестное значение, 422",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"archived\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь status\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"status\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH status confirmed → completed",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"completed\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.test(\"конечный статус\", function(){ pm.expect(j.status).to.eql(\"completed\"); pm.expect(j.allowed_transitions).to.eql([]); pm.expect(j.history).to.have.lengthOf(3); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH status из completed — конечный статус, 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"cancelled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations — заявка из одной позиции (клиент)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json(); pm.environment.set(\"singleId\", j.id); pm.environment.set(\"singleItemId\", j.items[0].id); pm.test(\"одна позиция\", function(){ pm.expect(j.items).to.have.lengthOf(1); pm.expect(j.total).to.eql(15); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE последней позиции — 409",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{singleId}}/items/{{singleItemId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"last_item\", function(){ pm.expect(pm.response.json().detail).to.include(\"last_item\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH status — клиент отменяет свою заявку",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{singleId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"cancelled\",\"comment\":\"Передумал\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.test(\"отмена записана в историю\", function(){ pm.expect(j.status).to.eql(\"cancelled\"); pm.expect(j.history.pop().comment).to.eql(\"Передумал\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations — admin создаёт заявку за клиента (занятие D, 1 место)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"client_id\":{{activeClientId}},\"items\":[{\"lesson_id\":{{resLessonD}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json(); pm.environment.set(\"adminResId\", j.id); pm.test(\"клиент и автор\", function(){ pm.expect(j.client_id).to.eql(Number(pm.environment.get(\"activeClientId\"))); pm.expect(j.history[0].comment).to.include(\"администратором\"); pm.expect(j.allowed_transitions).to.eql([\"confirmed\",\"cancelled\"]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations — вторая заявка на занятие D",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"client_id\":{{walkinClientId}},\"items\":[{\"lesson_id\":{{resLessonD}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.environment.set(\"adminRes2Id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH status — подтверждение занимает место",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{adminResId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"confirmed\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH status — нет свободных мест, 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{adminRes2Id}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"confirmed\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"no_free_places\", function(){ pm.expect(pm.response.json().detail).to.include(\"no_free_places\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET чужой заявки клиентом — 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{adminRes2Id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"формат ошибки: forbidden\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/forbidden\"); pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations/999999 — 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/999999",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"формат ошибки: not_found\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/not-found\"); pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations без токена — 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"формат ошибки: unauthorized\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/unauthorized\"); pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations с ролью trainer — 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"формат ошибки: forbidden\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/forbidden\"); pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations от admin без client_id — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь client_id\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"client_id\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations — клиент за другого клиента, 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"client_id\":{{walkinClientId}},\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"формат ошибки: forbidden\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/forbidden\"); pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations/{id} — метод не поддерживается, 405",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 405\", function () { pm.response.to.have.status(405); });",
+                  "pm.test(\"заголовок Allow\", function(){ pm.expect(pm.response.headers.get(\"Allow\")).to.include(\"GET\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /reservations — метод не поддерживается, 405",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/reservations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 405\", function () { pm.response.to.have.status(405); });",
+                  "pm.test(\"заголовок Allow\", function(){ pm.expect(pm.response.headers.get(\"Allow\")).to.include(\"POST\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Граница: quantity=0 — 422 items[1].quantity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":1},{\"lesson_id\":{{resLessonB}},\"quantity\":0}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items[1].quantity\", function(){ pm.expect(pm.response.json().errors.map(function(e){return e.field;})).to.include(\"items[1].quantity\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Граница: quantity=11 — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":11}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items[0].quantity\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"items[0].quantity\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Граница: quantity=10 — допустимый максимум, 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonB}},\"quantity\":10}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json(); pm.test(\"10 x 20.50 = 205.00\", function(){ pm.expect(j.total).to.eql(205); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Граница: пустой список позиций — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"items\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Граница: 21 позиция — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": [{\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}, {\"lesson_id\": 1, \"quantity\": 1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"items\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Граница: quantity строкой — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":\"2\"}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items[0].quantity\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"items[0].quantity\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Граница: lesson_id=0 — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":0,\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items[0].lesson_id\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"items[0].lesson_id\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Несуществующее занятие — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":999999,\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items[0].lesson_id\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"items[0].lesson_id\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Дубликат занятия в одной заявке — 422 items[1].lesson_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":1},{\"lesson_id\":{{resLessonA}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items[1].lesson_id\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"items[1].lesson_id\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Граница: комментарий 301 символ — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comment\":\"{{longComment}}\",\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"longComment\",\"x\".repeat(301));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь comment\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"comment\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Заявка с занятием, вместимость которого меньше quantity — 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\":[{\"lesson_id\":{{resLessonD}},\"quantity\":2}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"формат ошибки: validation_error\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/validation-error\"); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); });",
+                  "pm.test(\"путь items[0].quantity\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"items[0].quantity\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /reservations — заявка для проверки заголовка и удаления",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comment\":\"исходный комментарий\",\"items\":[{\"lesson_id\":{{resLessonA}},\"quantity\":1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.environment.set(\"hdrId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations/{id}/history — история статусов (автор)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}/history",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"items/total и первая запись\", function(){ const j=pm.response.json(); pm.expect(j.items).to.be.an(\"array\"); pm.expect(j.total).to.eql(j.items.length); pm.expect(j.items[0].to_status).to.eql(\"new\"); pm.expect(j.items[0].from_status).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations/{id}/history — чужая заявка, 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{adminRes2Id}}/history",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Problem Details\", function(){ const p=pm.response.json(); pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"requestId\"); pm.expect(p.type).to.match(/^https:\\/\\//); pm.expect(p).to.have.property(\"title\"); pm.expect(p).to.have.property(\"detail\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /reservations/999999/history — 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/999999/history",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Problem Details\", function(){ const p=pm.response.json(); pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"requestId\"); pm.expect(p.type).to.match(/^https:\\/\\//); pm.expect(p).to.have.property(\"title\"); pm.expect(p).to.have.property(\"detail\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id} — изменить комментарий в new",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{hdrId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comment\":\"Приду на 10 минут раньше\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"комментарий обновлён\", function(){ pm.expect(pm.response.json().comment).to.eql(\"Приду на 10 минут раньше\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id} — комментарий 301 символ, 422",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{hdrId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comment\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"Problem Details\", function(){ const p=pm.response.json(); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); pm.expect(p.type).to.match(/^https:\\/\\//); pm.expect(p).to.have.property(\"title\"); pm.expect(p).to.have.property(\"detail\"); });",
+                  "pm.test(\"поле comment\", function(){ pm.expect(pm.response.json().errors[0].field).to.eql(\"comment\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id} — без comment, 422",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{hdrId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"Problem Details\", function(){ const p=pm.response.json(); pm.expect(p.status).to.eql(422); pm.expect(p).to.have.property(\"requestId\"); pm.expect(p.type).to.match(/^https:\\/\\//); pm.expect(p).to.have.property(\"title\"); pm.expect(p).to.have.property(\"detail\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /reservations/{id} в статусе confirmed — 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comment\":\"поздно\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Problem Details\", function(){ const p=pm.response.json(); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); pm.expect(p.type).to.match(/^https:\\/\\//); pm.expect(p).to.have.property(\"title\"); pm.expect(p).to.have.property(\"detail\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /reservations/{id} — клиент, 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{hdrId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Problem Details\", function(){ const p=pm.response.json(); pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"requestId\"); pm.expect(p.type).to.match(/^https:\\/\\//); pm.expect(p).to.have.property(\"title\"); pm.expect(p).to.have.property(\"detail\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /reservations/999999 — admin, 404",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/999999",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Problem Details\", function(){ const p=pm.response.json(); pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"requestId\"); pm.expect(p.type).to.match(/^https:\\/\\//); pm.expect(p).to.have.property(\"title\"); pm.expect(p).to.have.property(\"detail\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /reservations/{id} — admin удаляет вместе с позициями и историей, 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{hdrId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+                  "pm.test(\"тела нет\", function(){ pm.expect(pm.response.text()).to.eql(\"\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET удалённой заявки — 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{hdrId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Problem Details\", function(){ const p=pm.response.json(); pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"requestId\"); pm.expect(p.type).to.match(/^https:\\/\\//); pm.expect(p).to.have.property(\"title\"); pm.expect(p).to.have.property(\"detail\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09. Аутентификация, CORS, 405, пагинация",
+      "item": [
+        {
+          "name": "POST /auth/register — регистрация клиента (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"full_name\":\"Новый Клиент\",\"email\":\"{{regEmail}}\",\"phone\":\"+375 29 000-00-00\",\"password\":\"secret123\",\"reminders_consent\":false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"regEmail\",\"newman.\"+Date.now()+\"@example.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const j=pm.response.json(); pm.environment.set(\"regToken\", j.access_token); pm.test(\"клиент без абонемента, пароль не возвращается\", function(){ pm.expect(j.user.role).to.eql(\"client\"); pm.expect(j.user.membership_status).to.eql(\"inactive\"); pm.expect(JSON.stringify(j)).to.not.include(\"password\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/register — тот же email, 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"full_name\":\"Новый Клиент\",\"email\":\"{{regEmail}}\",\"phone\":\"\",\"password\":\"secret123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"формат ошибки: conflict\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/conflict\"); pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/session — восстановление токена по cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/session",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.test(\"токен и пользователь из cookie\", function(){ pm.expect(j.access_token).to.be.a(\"string\"); pm.expect(j.user.email).to.eql(pm.environment.get(\"regEmail\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/logout — выход (204)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/logout",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{regToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/session после выхода — 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/session",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"формат ошибки: unauthorized\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/unauthorized\"); pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /lessons со старым/неверным токеном — публичный маршрут отвечает 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer broken.token.value"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons?limit=1",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"анонимный ответ\", function(){ pm.expect(pm.response.json().items).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/me с неверным токеном — 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer broken.token.value"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"формат ошибки: unauthorized\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/unauthorized\"); pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /directions — метод не поддерживается, 405 с Allow",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/directions",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 405\", function () { pm.response.to.have.status(405); });",
+                  "pm.test(\"Allow: GET\", function(){ pm.expect(pm.response.headers.get(\"Allow\")).to.include(\"GET\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OPTIONS /lessons с разрешённым Origin — preflight 204",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{allowedOrigin}}"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "POST"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "content-type,authorization,idempotency-key"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+                  "pm.test(\"CORS-заголовки только для разрешённого Origin\", function(){ pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(pm.environment.get(\"allowedOrigin\")); pm.expect(pm.response.headers.get(\"Access-Control-Allow-Headers\")).to.include(\"Idempotency-Key\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OPTIONS /lessons с чужим Origin — 403 без CORS-заголовков",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "https://evil.example"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "POST"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"заголовков Allow-* нет\", function(){ pm.expect(pm.response.headers.has(\"Access-Control-Allow-Origin\")).to.eql(false); pm.expect(pm.response.headers.has(\"Access-Control-Allow-Methods\")).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /lessons с чужим Origin — ответ без Allow-Origin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "https://evil.example"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons?limit=1",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Allow-Origin не выставлен\", function(){ pm.expect(pm.response.headers.has(\"Access-Control-Allow-Origin\")).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /lessons с телом > 1 МБ — 413",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/lessons",
+            "body": {
+              "mode": "raw",
+              "raw": "{{hugeBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"hugeBody\", JSON.stringify({x:\"a\".repeat(1100000)}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 413\", function () { pm.response.to.have.status(413); });",
+                  "pm.test(\"формат ошибки: payload_too_large\", function(){ const p=pm.response.json(); pm.expect(p.type).to.eql(\"https://fitclub.example/errors/payload-too-large\"); pm.expect(p.status).to.eql(413); pm.expect(p).to.have.property(\"requestId\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /lessons?status=cancelled&page=1&limit=2 — серверный фильтр и пагинация",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/lessons?status=cancelled&page=1&limit=2",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.test(\"фильтр, страница и итоги\", function(){ pm.expect(j.limit).to.eql(2); pm.expect(j.items.length).to.be.at.most(2); j.items.forEach(function(l){ pm.expect(l.status).to.eql(\"cancelled\"); }); pm.expect(j.summary).to.have.property(\"lessons\"); pm.expect(j.summary.lessons).to.eql(j.total); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /users?role=trainer&page=1&limit=3 — пагинация пользователей",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users?role=trainer&page=1&limit=3",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.test(\"реальные page/limit/total\", function(){ pm.expect(j.page).to.eql(1); pm.expect(j.limit).to.eql(3); pm.expect(j.items.length).to.eql(3); pm.expect(j.total).to.be.at.least(6); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /directions — список без фиктивной пагинации",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/directions",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const j=pm.response.json(); pm.test(\"items+total без page/limit\", function(){ pm.expect(j.items).to.be.an(\"array\"); pm.expect(j.total).to.eql(j.items.length); pm.expect(j).to.not.have.property(\"page\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

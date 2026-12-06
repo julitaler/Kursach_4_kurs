@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run lint
+
+  build-war:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: mvn -B package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fitness-club-war
+          path: target/fitness-club.war
+
+  api-tests:
+    # Разворачивает WAR в Tomcat 9 с чистой БД и прогоняет Postman-коллекцию через Newman.
+    needs: build-war
+    runs-on: ubuntu-latest
+    env:
+      TOMCAT_VERSION: 9.0.98
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: fitness-club-war
+          path: build
+      - name: Установить Tomcat и развернуть WAR
+        run: |
+          curl -fsSL "https://archive.apache.org/dist/tomcat/tomcat-9/v${TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz" | tar xz
+          cp build/fitness-club.war "apache-tomcat-${TOMCAT_VERSION}/webapps/"
+      - name: Подготовить окружение с чистой БД
+        run: |
+          mkdir -p "$RUNNER_TEMP/fitclub"
+          {
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "JWT_TTL_SECONDS=3600"
+            echo "DB_URL=jdbc:sqlite:$RUNNER_TEMP/fitclub/ci.db"
+            echo "DB_RESET_ON_START=true"
+            echo "FRONTEND_ORIGIN=http://localhost:3000"
+          } > "$RUNNER_TEMP/fitclub/.env"
+      - name: Запустить Tomcat и дождаться готовности
+        run: |
+          ENV_FILE="$RUNNER_TEMP/fitclub/.env" JAVA_OPTS="-DENV_FILE=$RUNNER_TEMP/fitclub/.env" "apache-tomcat-${TOMCAT_VERSION}/bin/catalina.sh" start
+          for i in $(seq 1 60); do curl -fs http://localhost:8080/fitness-club/api/v1/health && break; sleep 2; done
+          curl -fs http://localhost:8080/fitness-club/api/v1/health
+      - run: npm ci
+      - name: Newman
+        run: npm run test:api
+        env:
+          BASE_URL: http://localhost:8080/fitness-club/api/v1
+      - name: Лог Tomcat при падении
+        if: failure()
+        run: tail -n 200 "apache-tomcat-${TOMCAT_VERSION}/logs/catalina.out"

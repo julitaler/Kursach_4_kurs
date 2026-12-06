@@ -1,0 +1,9 @@
+target/
+.idea/
+.DS_Store
+node_modules/
+.env
+data/*.db
+data/*.db-*
+backups/*.db
+backups/*.db-*

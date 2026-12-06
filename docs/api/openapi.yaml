@@ -1,0 +1,1063 @@
+openapi: 3.0.3
+info:
+  title: FitClub REST API
+  version: 2.0.0
+  description: |
+    Контракт API веб-продукта для автоматизации записи на групповые занятия фитнес-клуба.
+    Модель предметной области: пользователи (client, trainer, admin), направления,
+    залы, занятия, записи и заявки на запись (документ «заголовок + позиции + история статусов»). Сервер отвечает за проверку роли, активного абонемента,
+    отсутствия повторной записи и свободной вместимости. Создание записи и заявки поддерживает
+    Idempotency-Key (ключ принадлежит автору запроса; тот же ключ с другим телом даёт 409).
+    Все поля JSON именуются в snake_case. Уведомления о событиях передаются через SSE без персональных данных.
+servers:
+  - url: http://localhost:8080/fitness-club/api/v1
+    description: Локальная среда разработки
+security:
+  - bearerAuth: []
+tags:
+  - name: System
+  - name: Auth
+  - name: Dictionaries
+  - name: Lessons
+  - name: Bookings
+  - name: Reservations
+  - name: Users
+  - name: Reports
+  - name: Events
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Проверить работоспособность API
+      security: []
+      responses:
+        '200':
+          description: API доступно
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: FitClub API }
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Зарегистрировать клиента
+      description: Новый аккаунт получает роль client и неактивный абонемент. Администратор активирует его отдельно.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Клиент создан и авторизован
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Войти и получить JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Пользователь авторизован
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/session:
+    get:
+      tags: [Auth]
+      summary: Восстановить токен по HttpOnly-cookie
+      description: Публичный маршрут без побочных эффектов. Нужен, когда cookie ещё действует, а sessionStorage пуст (новая вкладка, перезапуск браузера).
+      security: []
+      responses:
+        '200':
+          description: Токен из cookie и актуальные данные пользователя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Завершить текущую сессию
+      description: Удаляет HttpOnly cookie, используемую для серверной проверки доступа к ролевым страницам.
+      responses:
+        '204': { description: Сессия завершена }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Получить текущего пользователя
+      responses:
+        '200':
+          description: Профиль без хеша пароля
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /directions:
+    get:
+      tags: [Dictionaries]
+      summary: Получить направления тренировок
+      security: []
+      responses:
+        '200':
+          description: Список направлений
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DirectionList' }
+  /halls:
+    get:
+      tags: [Dictionaries]
+      summary: Получить залы клуба
+      security: []
+      responses:
+        '200':
+          description: Список залов
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HallList' }
+  /lessons:
+    get:
+      tags: [Lessons]
+      summary: Получить расписание групповых занятий
+      description: Публичный маршрут. При наличии корректного JWT добавляется my_booking_status; просроченный или неверный токен на публичном маршруте игнорируется (ответ как для анонима). Фильтры и пагинация выполняются на сервере, summary считается по всем занятиям фильтра.
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/DateFilter' }
+        - { $ref: '#/components/parameters/DirectionFilter' }
+        - { $ref: '#/components/parameters/TrainerFilter' }
+        - { $ref: '#/components/parameters/LessonStatusFilter' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Страница расписания
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LessonPage' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Lessons]
+      summary: Создать занятие (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LessonInput' }
+      responses:
+        '201':
+          description: Занятие создано
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lesson' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /lessons/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Lessons]
+      summary: Получить карточку занятия
+      security: []
+      responses:
+        '200':
+          description: Занятие
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lesson' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Lessons]
+      summary: Полностью обновить занятие (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LessonInput' }
+      responses:
+        '200':
+          description: Занятие обновлено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lesson' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /lessons/{id}/bookings:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Bookings]
+      summary: Получить список активных записей на занятие (его trainer или admin)
+      responses:
+        '200':
+          description: Участники группы
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookingList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /lessons/{id}/walk-ins:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Bookings]
+      summary: Добавить клиента, пришедшего без предварительной записи (его trainer)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id]
+              properties:
+                client_id: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Клиент добавлен в группу
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /bookings:
+    post:
+      tags: [Bookings]
+      summary: Записать клиента на занятие
+      description: Клиент записывает себя; администратор может передать client_id и записать клиента от его имени.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Ключ защиты от повторного создания при повторной отправке запроса.
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lesson_id]
+              properties:
+                lesson_id: { type: integer, minimum: 1 }
+                client_id: { type: integer, minimum: 1, description: Обязателен при записи администратором }
+      responses:
+        '201':
+          description: Запись создана или возвращена ранее созданная по Idempotency-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /bookings/my:
+    get:
+      tags: [Bookings]
+      summary: Получить записи и историю текущего клиента
+      responses:
+        '200':
+          description: Записи клиента
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyBookingList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /bookings/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    delete:
+      tags: [Bookings]
+      summary: Отменить запись (владелец или admin; только до начала занятия)
+      responses:
+        '200':
+          description: Запись отменена
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /bookings/{id}/attendance:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    patch:
+      tags: [Bookings]
+      summary: Отметить посещаемость записи (тренер своей группы)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attendance]
+              properties:
+                attendance: { type: string, enum: [not_marked, present, absent] }
+      responses:
+        '200':
+          description: Отметка сохранена
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reservations:
+    get:
+      tags: [Reservations]
+      summary: Список заявок (клиент - свои, admin - все)
+      description: Серверная пагинация и фильтры. Роль trainer доступа не имеет.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [new, confirmed, completed, cancelled] }
+        - name: client_id
+          in: query
+          description: Только для admin
+          schema: { type: integer, minimum: 1 }
+        - name: number
+          in: query
+          description: Часть номера документа
+          schema: { type: string, maxLength: 30 }
+        - { $ref: '#/components/parameters/Page' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Страница заявок (без позиций и истории)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReservationPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Reservations]
+      summary: Создать заявку с позициями (одна транзакция)
+      description: |
+        Заголовок, позиции и первая запись истории создаются атомарно. Цена фиксируется по занятию на момент добавления,
+        amount = quantity x unit_price, total = сумма позиций (считает сервер). Номер документа ZP-ГГГГ-NNNNN.
+        Ошибки позиций приходят с путями вида items[1].quantity.
+        Повтор с тем же Idempotency-Key возвращает тот же документ (201 + Idempotent-Replay: true);
+        тот же ключ с другим составом - 409.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, maxLength: 100, pattern: '^[A-Za-z0-9._:-]+$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReservationCreate' }
+      responses:
+        '201':
+          description: Заявка создана (или возвращена по Idempotency-Key)
+          headers:
+            Location: { schema: { type: string } }
+            Idempotent-Replay: { schema: { type: string, enum: ['true'] } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reservations/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Reservations]
+      summary: Карточка заявки (позиции и история статусов)
+      responses:
+        '200':
+          description: Заявка
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Reservations]
+      summary: Изменить заголовок заявки (комментарий), только в статусе new
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [comment]
+              properties:
+                comment: { type: string, maxLength: 300, description: Пустая строка очищает комментарий }
+            example: { comment: Приду на 10 минут раньше }
+      responses:
+        '200':
+          description: Заявка с обновлённым заголовком
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Reservations]
+      summary: Удалить заявку вместе с позициями и историей (только администратор)
+      responses:
+        '204': { description: Заявка удалена }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reservations/{id}/history:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Reservations]
+      summary: История статусов заявки
+      responses:
+        '200':
+          description: Список записей истории по возрастанию
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/StatusHistoryEntry' } }
+                  total: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reservations/{id}/items:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Reservations]
+      summary: Добавить позицию (только в статусе new)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReservationItemInput' }
+      responses:
+        '201':
+          description: Заявка с пересчитанным итогом
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reservations/{id}/items/{itemId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - name: itemId
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    patch:
+      tags: [Reservations]
+      summary: Изменить количество мест в позиции (только в статусе new)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 10 }
+      responses:
+        '200':
+          description: Заявка с пересчитанными amount и total
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Reservations]
+      summary: Удалить позицию (только в статусе new, последнюю удалить нельзя)
+      description: Итог заявки пересчитывается; актуальную заявку возвращает GET /reservations/{id}.
+      responses:
+        '204': { description: Позиция удалена }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /reservations/{id}/status:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    patch:
+      tags: [Reservations]
+      summary: Сменить статус заявки
+      description: |
+        Допустимые переходы: new -> confirmed | cancelled; confirmed -> completed | cancelled; completed и cancelled конечные.
+        Клиент может только отменить свою заявку. Подтверждение проверяет актуальность занятий и свободные места (409).
+        Недопустимый переход и повтор того же статуса - 409. Каждая смена пишется в историю.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [new, confirmed, completed, cancelled] }
+                comment: { type: string, maxLength: 300 }
+      responses:
+        '200':
+          description: Заявка с обновлённой историей
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /users:
+    get:
+      tags: [Users]
+      summary: Получить пользователей (admin; trainer — активный справочник клиентов)
+      parameters:
+        - name: role
+          in: query
+          schema: { type: string, enum: [client, trainer, admin] }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 120 }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Пользователи без password_hash
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Users]
+      summary: Создать пользователя (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCreate' }
+      responses:
+        '201':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /users/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Users]
+      summary: Обновить данные пользователя (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Данные пользователя обновлены
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /users/{id}/membership:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    patch:
+      tags: [Users]
+      summary: Изменить статус абонемента клиента (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [membership_status]
+              properties:
+                membership_status: { type: string, enum: [active, inactive] }
+      responses:
+        '200':
+          description: Статус абонемента изменён
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reports/attendance:
+    get:
+      tags: [Reports]
+      summary: Сформировать отчёт по заполняемости и посещаемости (admin)
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Сводка и строки отчёта
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /events:
+    get:
+      tags: [Events]
+      summary: Подписаться на события по Server-Sent Events
+      description: Требуется Bearer JWT. Отправляются только имя события и технический конверт без данных клиентов; UI после события повторно загружает авторизованные данные. Каждое событие имеет id; после обрыва клиент передаёт Last-Event-ID, и сервер повторяет пропущенные события из буфера (последние 200). Сервер шлёт ping каждые 20 секунд.
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: Идентификатор последнего полученного события
+          schema: { type: string }
+      responses:
+        '200':
+          description: Поток событий text/event-stream
+          content:
+            text/event-stream:
+              schema: { type: string, example: "id: 12\nevent: booking.created\ndata: {\"event\":\"booking.created\"}\n\n" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    DateFilter:
+      name: date
+      in: query
+      description: Дата занятия, ГГГГ-ММ-ДД
+      schema: { type: string, format: date }
+    DirectionFilter:
+      name: direction_id
+      in: query
+      schema: { type: integer, minimum: 1 }
+    TrainerFilter:
+      name: trainer_id
+      in: query
+      schema: { type: integer, minimum: 1 }
+    LessonStatusFilter:
+      name: status
+      in: query
+      schema: { type: string, enum: [scheduled, cancelled] }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+      example: { email: client@fitclub.ru, password: client123 }
+    RegisterRequest:
+      type: object
+      required: [full_name, email, password]
+      properties:
+        full_name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 30 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+        reminders_consent: { type: boolean, default: false }
+    AuthResponse:
+      type: object
+      required: [access_token, token_type, expires_in, user]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, example: 3600 }
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        full_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string, nullable: true }
+        role: { type: string, enum: [client, trainer, admin] }
+        membership_status: { type: string, enum: [active, inactive] }
+        reminders_consent: { type: boolean }
+        created_at: { type: string, format: date-time }
+    UserCreate:
+      type: object
+      required: [full_name, email, password, role, membership_status]
+      properties:
+        full_name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 30 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+        role: { type: string, enum: [client, trainer, admin] }
+        membership_status: { type: string, enum: [active, inactive] }
+        reminders_consent: { type: boolean }
+    UserUpdate:
+      type: object
+      required: [full_name, email]
+      properties:
+        full_name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 30 }
+        role: { type: string, enum: [client, trainer, admin] }
+        reminders_consent: { type: boolean }
+    UserList:
+      allOf:
+        - $ref: '#/components/schemas/ListEnvelope'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/User' } }
+    Direction:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+    Hall:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+    DirectionList:
+      type: object
+      description: Полный список без пагинации
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Direction' } }
+        total: { type: integer }
+    HallList:
+      type: object
+      description: Полный список без пагинации
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Hall' } }
+        total: { type: integer }
+    LessonInput:
+      type: object
+      required: [direction_id, hall_id, trainer_id, starts_at, duration_min, capacity]
+      properties:
+        direction_id: { type: integer, minimum: 1 }
+        hall_id: { type: integer, minimum: 1 }
+        trainer_id: { type: integer, minimum: 1 }
+        starts_at: { type: string, example: '2027-01-15T18:00' }
+        duration_min: { type: integer, minimum: 15, maximum: 240 }
+        capacity: { type: integer, minimum: 1, maximum: 100 }
+        status: { type: string, enum: [scheduled, cancelled], default: scheduled }
+        price: { type: number, minimum: 0, maximum: 100000, multipleOf: 0.01, description: 'Цена одного места. При создании по умолчанию 15.00; при обновлении без поля цена не меняется' }
+    Lesson:
+      allOf:
+        - $ref: '#/components/schemas/LessonInput'
+        - type: object
+          properties:
+            id: { type: integer }
+            price: { type: number }
+            direction_name: { type: string }
+            direction_description: { type: string }
+            hall_name: { type: string }
+            trainer_name: { type: string }
+            booked_count: { type: integer }
+            free_places: { type: integer }
+            my_booking_status: { type: string, nullable: true, enum: [active, cancelled] }
+            my_booking_id: { type: integer, nullable: true, description: Идентификатор записи текущего клиента для отмены из расписания }
+    LessonPage:
+      allOf:
+        - $ref: '#/components/schemas/ListEnvelope'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Lesson' } }
+            summary:
+              type: object
+              description: Итоги по всем занятиям фильтра, а не по странице
+              properties:
+                lessons: { type: integer }
+                bookings: { type: integer }
+                free_places: { type: integer }
+    Booking:
+      type: object
+      properties:
+        id: { type: integer }
+        lesson_id: { type: integer }
+        client_id: { type: integer }
+        client_name: { type: string }
+        client_email: { type: string, format: email }
+        membership_status: { type: string, enum: [active, inactive] }
+        created_at: { type: string, format: date-time }
+        status: { type: string, enum: [active, cancelled] }
+        attendance: { type: string, enum: [not_marked, present, absent] }
+        is_walk_in: { type: boolean }
+        starts_at: { type: string, format: date-time }
+        direction_name: { type: string }
+        free_places: { type: integer }
+    BookingList:
+      allOf:
+        - $ref: '#/components/schemas/ListEnvelope'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Booking' } }
+    MyBooking:
+      allOf:
+        - $ref: '#/components/schemas/Booking'
+        - type: object
+          properties:
+            duration_min: { type: integer }
+            capacity: { type: integer }
+            lesson_status: { type: string, enum: [scheduled, cancelled] }
+            hall_name: { type: string }
+            trainer_name: { type: string }
+            booked_count: { type: integer }
+    MyBookingList:
+      allOf:
+        - $ref: '#/components/schemas/ListEnvelope'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/MyBooking' } }
+    ListEnvelope:
+      type: object
+      required: [items, total, page, limit]
+      properties:
+        items: { type: array, items: {} }
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+    AttendanceReport:
+      type: object
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        summary:
+          type: object
+          properties:
+            lessons: { type: integer }
+            bookings: { type: integer }
+            present: { type: integer }
+            absent: { type: integer }
+            occupancy_percent: { type: number }
+            no_show_percent: { type: number }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              starts_at: { type: string, format: date-time }
+              direction_name: { type: string }
+              hall_name: { type: string }
+              trainer_name: { type: string }
+              capacity: { type: integer }
+              booked: { type: integer }
+              present: { type: integer }
+              absent: { type: integer }
+              not_marked: { type: integer }
+              occupancy_percent: { type: number }
+    ReservationItemInput:
+      type: object
+      required: [lesson_id, quantity]
+      properties:
+        lesson_id: { type: integer, minimum: 1 }
+        quantity: { type: integer, minimum: 1, maximum: 10 }
+    ReservationCreate:
+      type: object
+      required: [items]
+      properties:
+        client_id: { type: integer, minimum: 1, description: Обязателен для admin; клиент создаёт заявку себе }
+        comment: { type: string, maxLength: 300 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/ReservationItemInput' }
+      example: { comment: На этой неделе, items: [{ lesson_id: 12, quantity: 2 }, { lesson_id: 15, quantity: 1 }] }
+    ReservationItem:
+      type: object
+      properties:
+        id: { type: integer }
+        lesson_id: { type: integer }
+        direction_name: { type: string }
+        starts_at: { type: string }
+        quantity: { type: integer }
+        unit_price: { type: number, description: Цена места на момент добавления }
+        amount: { type: number, description: quantity x unit_price }
+    StatusHistoryEntry:
+      type: object
+      properties:
+        id: { type: integer }
+        from_status: { type: string, nullable: true, description: null у записи о создании }
+        to_status: { type: string, enum: [new, confirmed, completed, cancelled] }
+        changed_by: { type: integer }
+        changed_by_name: { type: string }
+        changed_at: { type: string }
+        comment: { type: string }
+    Reservation:
+      type: object
+      properties:
+        id: { type: integer }
+        number: { type: string, example: ZP-2026-00001 }
+        client_id: { type: integer }
+        client_name: { type: string }
+        status: { type: string, enum: [new, confirmed, completed, cancelled] }
+        total: { type: number, description: Сумма amount всех позиций }
+        comment: { type: string }
+        created_by: { type: integer }
+        created_at: { type: string }
+        updated_at: { type: string }
+        items_count: { type: integer }
+        allowed_transitions: { type: array, items: { type: string }, description: Допустимые для текущего пользователя переходы }
+        items_editable: { type: boolean, description: Можно ли менять позиции (статус new) }
+        items: { type: array, items: { $ref: '#/components/schemas/ReservationItem' } }
+        history: { type: array, items: { $ref: '#/components/schemas/StatusHistoryEntry' } }
+    ReservationPage:
+      type: object
+      required: [items, total, page, limit]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Reservation' } }
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+    Problem:
+      type: object
+      required: [type, title, status, detail, requestId]
+      properties:
+        type: { type: string, format: uri, example: 'https://fitclub.example/errors/validation-error' }
+        title: { type: string, example: Validation failed }
+        status: { type: integer, example: 422 }
+        detail: { type: string, example: Некоторые поля заполнены неверно }
+        requestId: { type: string, example: b7f3c2a1 }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string, example: 'items[1].quantity' }
+              message: { type: string, example: Количество мест не может превышать вместимость группы }
+  responses:
+    BadRequest:
+      description: Некорректный JSON или формат запроса
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Токен отсутствует, недействителен или пароль неверен
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Роль не имеет права выполнять операцию или просматривать ресурс
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Нарушено бизнес-правило (абонемент, вместимость, повторная запись, пересечение расписания)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    MethodNotAllowed:
+      description: Метод не поддерживается маршрутом; заголовок Allow перечисляет допустимые
+      headers:
+        Allow: { schema: { type: string, example: 'GET, OPTIONS' } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: Тело запроса больше 1 МБ
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: Для POST, PUT, PATCH требуется application/json
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationError:
+      description: Ошибки серверной валидации полей
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://fitclub.example/errors/validation-error
+            title: Validation failed
+            status: 422
+            detail: Некоторые поля заполнены неверно
+            requestId: b7f3c2a1
+            errors:
+              - { field: 'items[1].quantity', message: 'Количество мест не может превышать вместимость группы (20)' }
